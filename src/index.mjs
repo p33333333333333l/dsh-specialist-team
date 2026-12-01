@@ -5,7 +5,7 @@ import { NativeToolExecutor } from '@deepseek-ai/dsh-tool-executor-native';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import z from '@deepseek-ai/schemastery';
 import {
-  ASSIGNMENT_RECORD, ROLES, assignmentIn, assignmentPrompt, coordinatorAssignmentFrom, groupIdOf, leadToolDenial, rolePrompt,
+  ASSIGNMENT_RECORD, ROLES, SKILL_TOOL, assignmentIn, assignmentPrompt, coordinatorAssignmentFrom, groupIdOf, leadToolDenial, rolePrompt,
   scopedAssignment, toolDenial,
 } from './policy.mjs';
 import { COORDINATOR_MODES, FULL_POWER_LIMITS, routingPrompt } from './prompts.mjs';
@@ -29,7 +29,7 @@ const GROUP_TOOL = 'spawn_specialist_coordinator';
 const GROUP_RECORD = 'plugin:specialist-team/group';
 const SUBGROUP_RECORD = 'plugin:specialist-team/subgroup';
 const CARD_RECORD = 'plugin:specialist-team/card';
-const GROUP_TOOLS = new Set(['spawn_teammate', GROUP_TOOL, REPORT_TOOL, 'team_task_get', 'wait_agent', 'send_message']);
+const GROUP_TOOLS = new Set(['spawn_teammate', GROUP_TOOL, REPORT_TOOL, 'team_task_get', 'wait_agent', 'send_message', SKILL_TOOL]);
 const DONE_STATUSES = new Set(['delivered', 'passed', 'expected_failure']);
 const FULL_POWER = 'full-power';
 const VOLATILE_WRITE = Symbol.for('cosmokit.volatile.write');
@@ -345,7 +345,7 @@ export function apply(ctx, config = {}) {
         return full ? leadToolDenial(exec) : undefined;
       }
       if (assignment.role === 'coordinator') {
-        if (!GROUP_TOOLS.has(exec.name)) return 'Group coordinators can only dispatch specialists or sub-coordinators, check their group card, and report.';
+        if (!GROUP_TOOLS.has(exec.name)) return 'Group coordinators can only dispatch specialists or sub-coordinators, check their group card, load skills, and report.';
         if (exec.name === 'team_task_get' && exec.arguments?.task_id !== assignment.task_id) return 'Only your group task card is available.';
         if (exec.name === 'send_message') return messageDenial(exec, true);
         return;

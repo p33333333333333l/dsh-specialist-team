@@ -3,6 +3,7 @@ import { realpathSync, lstatSync } from 'node:fs';
 import { resolve, dirname, basename, relative, isAbsolute } from 'node:path';
 
 export const ROLES = ['designer', 'researcher', 'engineer', 'architect', 'verifier'];
+export const SKILL_TOOL = 'skill';
 const READ = ['read', 'glob', 'grep', 'read_image'];
 const OBSERVE = ['job_list', 'job_output', 'list_agents', 'team_task_get', 'team_task_list'];
 const WEB = ['web_search', 'web_fetch', 'mcp__huashu-chrome__read_text', 'mcp__huashu-chrome__query', 'mcp__huashu-chrome__snapshot', 'mcp__huashu-chrome__screenshot'];
@@ -145,6 +146,8 @@ export function assignmentIn(root, memberId) {
 // Modes each sandbox mode may widen to, mirroring DSH's sandbox escalation table.
 const WIDER_MODES = { 'read-only': ['workspace-write', 'danger-full-access'], 'workspace-write': ['danger-full-access'] };
 export function toolDenial(assignment, exec, cwd = assignment.cwd, sandboxMode) {
+  // Loading a skill only reads instructions, so every specialist may do it whatever allowed_tools says.
+  if (exec.name === SKILL_TOOL) return;
   if (!assignment.allowed_tools.includes(exec.name)) return `${assignment.role} assignment does not allow ${exec.name}; report the need to Lead.`;
   const args = exec.arguments ?? {};
   if (exec.name === 'glob' && (typeof args.pattern !== 'string' || isAbsolute(args.pattern) || args.pattern.includes('..'))) return 'Glob patterns must stay relative to the assigned search path.';

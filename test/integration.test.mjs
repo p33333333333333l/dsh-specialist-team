@@ -226,6 +226,7 @@ test('a native group task scopes nested dispatch and routes only direct workflow
   const { ctx, adapter, lead: createLead } = await fixture.start({}, { subagentConfig: { maxDepth: 2 } });
   const lead = await createLead();
   const reads = probe(ctx, 'read', ['file_path']);
+  const skills = probe(ctx, 'skill', ['name']);
   const createTask = (subject, blocked_by = []) => call(ctx, lead, 'team_task_create', {
     subject, description: subject, blocked_by,
   }).then(JSON.parse);
@@ -291,6 +292,11 @@ test('a native group task scopes nested dispatch and routes only direct workflow
   await call(ctx, child, spawnTool, { ...leaf, name: 'researcher-grandchild' }, /does not allow|unknown tool/i);
   await call(ctx, child, 'send_message', { agent: 'lead', message: 'Bypass the coordinator' }, /direct parent/);
   assert.equal(reads.length, 4);
+  // The read-only skill tool is always available to specialists (allowed_tools is only ['read']) and coordinators.
+  await call(ctx, group, 'read', readInput, /Group coordinators can only .*load skills/);
+  await call(ctx, group, 'skill', { name: 'ponytail' });
+  await call(ctx, child, 'skill', { name: 'ponytail' });
+  assert.equal(skills.length, 2);
   const board = () => call(ctx, lead, 'team_task_list').then(JSON.parse).then(value => value.tasks);
   const childCard = (await board()).find(card => card.owner === childPath);
   assert.equal(childCard.status, 'in_progress');

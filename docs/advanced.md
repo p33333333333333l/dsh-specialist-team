@@ -10,7 +10,7 @@ Choose a unique name that starts with the selected role, such as `researcher-rea
 
 Use `context: fork` to share the main conversation’s history. Omit the optional model fields to use the role preference or, if none is set, the main agent’s model. Blank model fields are treated as omitted. To name a model directly, pass both `provider` and `model`. If you pass `reasoning_effort`, use a level supported by that pair.
 
-Tool and path restrictions apply to registered tool calls. They do not sandbox subprocesses. Before assigning a verifier command, check what it and any subprocesses can read, change, or access over the network. Specialists and coordinators run in their own session's sandbox mode. They may pass `sandbox_permissions` equal to or narrower than that mode, but the plugin rejects any wider mode.
+Tool and path restrictions apply to registered tool calls. They do not sandbox subprocesses. Before assigning a verifier command, check what it and any subprocesses can read, change, or access over the network. Specialists and coordinators run in their own session's sandbox mode. They may pass `sandbox_permissions` equal to or narrower than that mode, but the plugin rejects any wider mode. All specialist roles and group coordinators can always load skills with the read-only `skill` tool, even when the assignment's `allowed_tools` does not list it.
 
 If a specialist or coordinator has 3 tool calls denied in a row, the plugin stops its run and messages its direct parent with the last denied tool and reason. Any allowed call resets the count. Remove the blocker or adjust the assignment before you message it to continue.
 

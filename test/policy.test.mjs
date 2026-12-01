@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   assignmentFrom, assignmentIn, assignmentPrompt, coordinatorAssignmentFrom, groupIdOf, scopedAssignment, rolePrompt,
-  toolDenial, leadToolDenial, COORDINATOR_TOOLS, ASSIGNMENT_RECORD,
+  toolDenial, leadToolDenial, COORDINATOR_TOOLS, ASSIGNMENT_RECORD, ROLES,
 } from '../src/policy.mjs';
 import { specialistSpawn } from '../src/spawn.mjs';
 
@@ -23,6 +23,18 @@ test('rejects missing assignments and cross-role capabilities before dispatch', 
   assert.throws(() => assignmentFrom(a, tmpdir()), /subset/);
   a.assignment.allowed_tools = ['read']; a.assignment.write_paths = [tmpdir()];
   assert.throws(() => assignmentFrom(a, tmpdir()), /write/);
+});
+
+test('every specialist role may always load skills, whatever allowed_tools lists', () => {
+  const skill = { name: 'skill', arguments: { name: 'ponytail' } };
+  for (const role of ROLES) {
+    const input = make(tmpdir(), role);
+    input.assignment.allowed_tools = ['read'];
+    const policy = assignmentFrom(input, tmpdir());
+    assert.equal(toolDenial(policy, skill), undefined, role);
+  }
+  const a = assignmentFrom(make(tmpdir()), tmpdir());
+  assert.match(toolDenial(a, { name: 'bash', arguments: { command: 'ls' } }), /does not allow bash/);
 });
 
 test('enforces path boundaries, sibling prefixes and symbolic links', () => {
