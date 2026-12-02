@@ -5,7 +5,7 @@ import { NativeToolExecutor } from '@deepseek-ai/dsh-tool-executor-native';
 import { defineTool } from '@deepseek-ai/dsh-tools';
 import z from '@deepseek-ai/schemastery';
 import {
-  ASSIGNMENT_RECORD, ROLES, SKILL_TOOL, assignmentIn, assignmentPrompt, coordinatorAssignmentFrom, groupIdOf, leadToolDenial, rolePrompt,
+  ASSIGNMENT_RECORD, ROLES, SESSION, SKILL_TOOL, assignmentIn, assignmentPrompt, coordinatorAssignmentFrom, groupIdOf, leadToolDenial, rolePrompt,
   scopedAssignment, toolDenial,
 } from './policy.mjs';
 import { COORDINATOR_MODES, FULL_POWER_LIMITS, routingPrompt } from './prompts.mjs';
@@ -31,7 +31,7 @@ const SUBGROUP_RECORD = 'plugin:specialist-team/subgroup';
 const CARD_RECORD = 'plugin:specialist-team/card';
 const GROUP_TOOLS = new Set([
   'spawn_teammate', GROUP_TOOL, REPORT_TOOL, 'team_task_get', 'wait_agent', 'send_message', SKILL_TOOL,
-  'session_search', 'session_event_search', 'session_event_read', 'session_trace', 'session_event_trace',
+  ...SESSION,
 ]);
 const DONE_STATUSES = new Set(['delivered', 'passed', 'expected_failure']);
 const FULL_POWER = 'full-power';

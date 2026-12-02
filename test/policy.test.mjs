@@ -249,13 +249,14 @@ const SESSION_TOOLS = ['session_search', 'session_event_search', 'session_event_
 test('researcher and architect may use session tools; other roles may not', () => {
   for (const role of ROLES) {
     const input = make(tmpdir(), role);
-    input.assignment.allowed_tools = ['read'];
+    const allowed = ['researcher', 'architect'].includes(role);
+    input.assignment.allowed_tools = allowed ? ['read', ...SESSION_TOOLS] : ['read'];
     const policy = assignmentFrom(input, tmpdir());
     for (const name of SESSION_TOOLS) {
-      const allowed = ['researcher', 'architect'].includes(role);
-      assert.equal(toolDenial({ ...policy, allowed_tools: SESSION_TOOLS }, { name, arguments: {} }), undefined, `${role} ${name}`);
+      const denial = toolDenial(policy, { name, arguments: {} });
+      if (allowed) assert.equal(denial, undefined, `${role} ${name}`);
+      else assert.match(denial ?? '', /does not allow/, `${role} ${name}`);
       if (!allowed) assert.throws(() => assignmentFrom({ ...input, assignment: { ...input.assignment, allowed_tools: [name] } }, tmpdir()), /subset/, `${role} ${name}`);
-      else assert.doesNotThrow(() => assignmentFrom({ ...input, assignment: { ...input.assignment, allowed_tools: [name] } }, tmpdir()), `${role} ${name}`);
     }
   }
 });

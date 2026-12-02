@@ -6,7 +6,7 @@ export const ROLES = ['designer', 'researcher', 'engineer', 'architect', 'verifi
 export const SKILL_TOOL = 'skill';
 const READ = ['read', 'glob', 'grep', 'read_image'];
 const OBSERVE = ['job_list', 'job_output', 'list_agents', 'team_task_get', 'team_task_list'];
-const SESSION = ['session_search', 'session_event_search', 'session_event_read', 'session_trace', 'session_event_trace'];
+export const SESSION = ['session_search', 'session_event_search', 'session_event_read', 'session_trace', 'session_event_trace'];
 const WEB = ['web_search', 'web_fetch', 'mcp__huashu-chrome__read_text', 'mcp__huashu-chrome__query', 'mcp__huashu-chrome__snapshot', 'mcp__huashu-chrome__screenshot'];
 export const ROLE_TOOLS = {
   designer: [...READ, ...OBSERVE, 'edit', 'write'],
@@ -226,7 +226,7 @@ export function rolePrompt(a, canNest = false) {
     const report = nested
       ? 'Receive the results, then use report_specialist_result once to send your immediate coordinator a scoped subgroup receipt. Summarize the deliverable, actual checks, uncovered cases and blockers.'
       : 'Receive the results, then use report_specialist_result once to send Lead a scoped group receipt. Summarize the deliverable, actual checks, uncovered cases and blockers. Lead reviews the receipt and updates the task board.';
-    return `You are the specialist group coordinator. Your assignment is persisted by the specialist-team plugin and listed in the Assignment block of your first message.\n${card} ${dispatch} Leave implementation and checks to those specialists. Keep each assignment within the matching read and write paths and exact check commands approved by Lead. Omit task_id on specialist and sub-coordinator assignments; the plugin creates and assigns a card for each of them. Answer your direct members' questions with send_message; pass up only what you cannot decide. ${ask} ${report}`;
+    return `You are the specialist group coordinator. Your assignment is persisted by the specialist-team plugin and listed in the Assignment block of your first message.\n${card} ${dispatch} You may call the read-only DSH session-history tools (session_search, session_event_search, session_event_read, session_trace, session_event_trace) directly without dispatching. Leave implementation and checks to those specialists. Keep each assignment within the matching read and write paths and exact check commands approved by Lead. Omit task_id on specialist and sub-coordinator assignments; the plugin creates and assigns a card for each of them. Answer your direct members' questions with send_message; pass up only what you cannot decide. ${ask} ${report}`;
   }
   const scoped = a.coordinator_id !== undefined;
   const receipt = 'Report the actual checks and uncovered cases. Use expected_failure only when a run reproduced the agreed failure. Keep logs and diffs out of the receipt.';
