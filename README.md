@@ -61,7 +61,7 @@ To give the team a goal and get on with other work, turn on **Full-power mode** 
 Before you turn it on:
 
 - Agent Teams must be on in the main conversation, because the mode only takes effect there. DSH’s Subagent plugin must be active, or the limits below are not raised.
-- The main agent keeps only dispatch and coordination tools and uses native tool calls instead of Programmatic Tool Calling (PTC). This plugin does not restore PTC when you turn the mode off ([details](docs/advanced.md#restore-programmatic-tool-calling)).
+- The main agent keeps only dispatch and coordination tools, plus the read-only session-history tools (`session_search`, `session_event_search`, `session_event_read`, `session_trace`, `session_event_trace`), and uses native tool calls instead of Programmatic Tool Calling (PTC). This plugin does not restore PTC when you turn the mode off ([details](docs/advanced.md#restore-programmatic-tool-calling)).
 
 While it is on:
 

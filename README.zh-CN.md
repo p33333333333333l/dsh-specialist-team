@@ -61,7 +61,7 @@
 开启前请确认：
 
 - 主会话里已开启 Agent Teams，该模式只在那里生效；DSH 的子代理插件处于启用状态，否则下面的上限不会被调高。
-- 主代理只保留派工和协调类工具，并改用原生工具调用，不再使用程序化工具调用（PTC）。关闭该模式时，本插件不会恢复 PTC（[详见](docs/advanced.zh-CN.md#恢复程序化工具调用)）。
+- 主代理只保留派工和协调类工具，以及只读的会话历史工具（`session_search`、`session_event_search`、`session_event_read`、`session_trace`、`session_event_trace`），并改用原生工具调用，不再使用程序化工具调用（PTC）。关闭该模式时，本插件不会恢复 PTC（[详见](docs/advanced.zh-CN.md#恢复程序化工具调用)）。
 
 开启后：
 
