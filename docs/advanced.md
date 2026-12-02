@@ -14,6 +14,10 @@ Tool and path restrictions apply to registered tool calls. They do not sandbox s
 
 If a specialist or coordinator has 3 tool calls denied in a row, the plugin stops its run and messages its direct parent with the last denied tool and reason. Any allowed call resets the count. Remove the blocker or adjust the assignment before you message it to continue.
 
+## Session-history tools
+
+`session_search`, `session_event_search`, `session_event_read`, `session_trace` and `session_event_trace` are read-only over DSH session history. Researcher and architect specialists, the full-power Lead, and group coordinators can call them directly without dispatching. Designer, engineer and verifier roles do not receive them.
+
 ## Task cards and receipts
 
 Every specialist and coordinator started through the plugin owns a card on the native board:
