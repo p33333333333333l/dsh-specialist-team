@@ -242,7 +242,23 @@ const COORDINATOR_EXPECTED = [
   'ask_user_question', 'todo_write', 'create_goal', 'get_goal', 'update_goal', 'exit_plan_mode',
   'compress', 'decompress', 'search_context', 'acp_status', 'acp_cache', 'skill',
   'job_list', 'job_output', 'job_kill', 'present',
+  'session_search', 'session_event_search', 'session_event_read', 'session_trace', 'session_event_trace',
 ];
+const SESSION_TOOLS = ['session_search', 'session_event_search', 'session_event_read', 'session_trace', 'session_event_trace'];
+
+test('researcher and architect may use session tools; other roles may not', () => {
+  for (const role of ROLES) {
+    const input = make(tmpdir(), role);
+    input.assignment.allowed_tools = ['read'];
+    const policy = assignmentFrom(input, tmpdir());
+    for (const name of SESSION_TOOLS) {
+      const allowed = ['researcher', 'architect'].includes(role);
+      assert.equal(toolDenial({ ...policy, allowed_tools: SESSION_TOOLS }, { name, arguments: {} }), undefined, `${role} ${name}`);
+      if (!allowed) assert.throws(() => assignmentFrom({ ...input, assignment: { ...input.assignment, allowed_tools: [name] } }, tmpdir()), /subset/, `${role} ${name}`);
+      else assert.doesNotThrow(() => assignmentFrom({ ...input, assignment: { ...input.assignment, allowed_tools: [name] } }, tmpdir()), `${role} ${name}`);
+    }
+  }
+});
 
 test('coordinator allowlist is the exact reviewed set of names', () => {
   assert.deepEqual([...COORDINATOR_TOOLS].sort(), [...COORDINATOR_EXPECTED].sort());
@@ -259,7 +275,6 @@ test('coordinator denies work tools, unknown names and name lookalikes', () => {
     'web_search', 'web_fetch', 'load_workspace_dependencies',
     'mcp__huashu-chrome__read_text', 'mcp__huashu-chrome__navigate', 'mcp__huashu-chrome__eval',
     'list_mcp_resources', 'read_mcp_resource',
-    'session_search', 'session_event_read', 'session_event_search', 'session_event_trace', 'session_trace',
     'subagent', 'subagent_fork', 'workflow', 'run_code',
     'schedule_create', 'schedule_update', 'schedule_delete', 'schedule_list',
     'spawn_teammate2', 'team_task_delete', 'team_', 'mcp__', 'acp_', 'job_', 'send_message ', 'Read', 'SPAWN_TEAMMATE',
@@ -278,7 +293,7 @@ test('coordinator never grants a tool through its arguments', () => {
   assert.ok(leadToolDenial({ name: 'subagent', arguments: { prompt: 'work' } }));
   assert.ok(leadToolDenial({ name: 'run_code', arguments: { code: 'bash("ls")' } }));
   assert.ok(leadToolDenial({ name: 'mcp__huashu-chrome__fetch', arguments: { url: 'https://example.com' } }));
-  assert.ok(leadToolDenial({ name: 'session_search', arguments: { query: 'x' } }));
+  assert.equal(leadToolDenial({ name: 'session_search', arguments: { query: 'x' } }), undefined);
 });
 
 test('coordinator decompress may not write files or images', () => {

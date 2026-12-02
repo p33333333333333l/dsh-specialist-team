@@ -6,12 +6,13 @@ export const ROLES = ['designer', 'researcher', 'engineer', 'architect', 'verifi
 export const SKILL_TOOL = 'skill';
 const READ = ['read', 'glob', 'grep', 'read_image'];
 const OBSERVE = ['job_list', 'job_output', 'list_agents', 'team_task_get', 'team_task_list'];
+const SESSION = ['session_search', 'session_event_search', 'session_event_read', 'session_trace', 'session_event_trace'];
 const WEB = ['web_search', 'web_fetch', 'mcp__huashu-chrome__read_text', 'mcp__huashu-chrome__query', 'mcp__huashu-chrome__snapshot', 'mcp__huashu-chrome__screenshot'];
 export const ROLE_TOOLS = {
   designer: [...READ, ...OBSERVE, 'edit', 'write'],
-  researcher: [...READ, ...OBSERVE, ...WEB],
+  researcher: [...READ, ...OBSERVE, ...SESSION, ...WEB],
   engineer: [...READ, ...OBSERVE, 'edit', 'write'],
-  architect: [...READ, ...OBSERVE, ...WEB],
+  architect: [...READ, ...OBSERVE, ...SESSION, ...WEB],
   verifier: [...READ, ...OBSERVE, ...WEB, 'bash'],
 };
 const nonempty = (value, field) => {
@@ -179,7 +180,7 @@ export const COORDINATOR_TOOLS = Object.freeze([
   'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
   'ask_user_question', 'todo_write', 'create_goal', 'get_goal', 'update_goal', 'exit_plan_mode',
   'compress', 'decompress', 'search_context', 'acp_status', 'acp_cache', 'skill',
-  'job_list', 'job_output', 'job_kill', 'present',
+  'job_list', 'job_output', 'job_kill', 'present', ...SESSION,
 ]);
 const COORDINATOR_SET = new Set(COORDINATOR_TOOLS);
 export function leadToolDenial(exec) {
