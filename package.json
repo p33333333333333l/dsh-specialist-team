@@ -1,6 +1,6 @@
 {
   "name": "dsh-specialist-team",
-  "version": "0.5.7",
+  "version": "0.5.8",
   "description": "Structured specialist assignments and role-scoped tool guards for native DSH Agent Teams",
   "type": "module",
   "main": "./src/index.mjs",
