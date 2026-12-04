@@ -4,19 +4,19 @@
 
 ## Call the assignment tool directly
 
-Use `spawn_teammate` in the main conversation with Agent Teams enabled. Select the specialist role and specify the deliverable, allowed read and write paths, allowed tools, reviewer, and stop condition. For a verifier, include the exact commands it may run. The main agent integrates changes after review. In full-power mode, it assigns the commit and push commands to a verifier instead.
+Use `spawn_teammate` in the main conversation with Agent Teams enabled. Select the specialist role and specify the deliverable, allowed read and write paths, reviewer, and stop condition. Optionally list `allowed_tools` to narrow the tools. To limit `bash` to specific checks, include the exact commands it may run (typical for a verifier). The main agent integrates changes after review. In full-power mode, it assigns the commit and push commands to a verifier instead.
 
 Choose a unique name that starts with the selected role, such as `researcher-read-docs`. Use lowercase ASCII letters and digits, with a single hyphen between segments. The name can be up to 32 characters long. If creation fails because of the name, check the role prefix, format, and whether the team already uses that name.
 
 Use `context: fork` to share the main conversation’s history. Omit the optional model fields to use the role preference or, if none is set, the main agent’s model. Blank model fields are treated as omitted. To name a model directly, pass both `provider` and `model`. If you pass `reasoning_effort`, use a level supported by that pair.
 
-Tool and path restrictions apply to registered tool calls. They do not sandbox subprocesses. Before assigning a verifier command, check what it and any subprocesses can read, change, or access over the network. Specialists and coordinators run in their own session's sandbox mode. They may pass `sandbox_permissions` equal to or narrower than that mode, but the plugin rejects any wider mode. All specialist roles and group coordinators can always load skills with the read-only `skill` tool, even when the assignment's `allowed_tools` does not list it.
+Tool and path restrictions apply to registered tool calls. They do not sandbox subprocesses. Before assigning a verifier command, check what it and any subprocesses can read, change, or access over the network. Specialists and coordinators run in their own session's sandbox mode. They may pass `sandbox_permissions` equal to or narrower than that mode, but the plugin rejects any wider mode. Specialists may use every tool except a fixed blacklist: `subagent`, `subagent_fork`, `spawn_teammate`, `spawn_specialist_coordinator`, `workflow`, `team_task_create`, `team_task_update`, `ask_user_question`, `plugin_manager`, `schedule_create`, `schedule_edit`, `create_goal`, `update_goal` and `create_worktree`. `allowed_tools` is optional: omitted or empty leaves everything outside the blacklist available, and a non-empty list narrows the tools to those listed. When `commands` is non-empty, `bash` may run only those exact commands; when it is empty, `bash` is not limited to specific commands. Read and write path scopes always bound the file, search and shell tools (`read`, `write`, `edit`, `read_image`, `glob`, `grep` and `bash`); other tools are not path-bounded. The foreground-only `bash` rule and the sandbox escalation check always apply. All specialists and group coordinators can always load skills with the read-only `skill` tool, even when the assignment's `allowed_tools` does not list it.
 
 If a specialist or coordinator has 3 tool calls denied in a row, the plugin stops its run and messages its direct parent with the last denied tool and reason. Any allowed call resets the count. Remove the blocker or adjust the assignment before you message it to continue.
 
 ## Session-history tools
 
-`session_search`, `session_event_search`, `session_event_read`, `session_trace` and `session_event_trace` are read-only over DSH session history. Researcher and architect specialists, the full-power Lead, and group coordinators can call them directly without dispatching. Designer, engineer and verifier roles do not receive them.
+`session_search`, `session_event_search`, `session_event_read`, `session_trace` and `session_event_trace` are read-only over DSH session history. Specialists (unless the assignment's `allowed_tools` narrows them out), the full-power Lead, and group coordinators can call them directly without dispatching.
 
 ## Task cards and receipts
 

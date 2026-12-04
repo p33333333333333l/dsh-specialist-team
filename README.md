@@ -33,12 +33,14 @@ Say what result you want and mention any files the specialist may read or edit. 
 | Ask for a… | When you want to… |
 | --- | --- |
 | Designer | Design an interface or change the assigned UI. |
-| Researcher | Find sources or check evidence using read-only tools. |
+| Researcher | Find sources or check evidence. |
 | Engineer | Implement a change or write tests. |
-| Architect | Diagnose a problem or compare approaches using read-only tools. |
+| Architect | Diagnose a problem or compare approaches. |
 | Verifier | Review the result independently or run the assigned checks. |
 
 A specialist starts with a fresh conversation by default. Include any findings or constraints it needs in your request.
+
+Every specialist can use all tools except a short blacklist (for example, it cannot start other agents or ask you questions). To restrict a specialist further, ask the main agent to pass `allowed_tools`, or to give exact `commands` that limit what `bash` may run. Read and write paths always bound the file, search and shell tools (`read`, `write`, `edit`, `read_image`, `glob`, `grep` and `bash`); other tools are not path-bounded. [Details](docs/advanced.md#call-the-assignment-tool-directly)
 
 Every specialist and coordinator started through the plugin gets a card on the task board, assigned to it, so no task is left without an owner. The plugin completes the card when the member reports a delivery or a passing check.
 

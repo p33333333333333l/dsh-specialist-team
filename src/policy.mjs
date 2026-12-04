@@ -4,17 +4,14 @@ import { resolve, dirname, basename, relative, isAbsolute } from 'node:path';
 
 export const ROLES = ['designer', 'researcher', 'engineer', 'architect', 'verifier'];
 export const SKILL_TOOL = 'skill';
-const READ = ['read', 'glob', 'grep', 'read_image'];
-const OBSERVE = ['job_list', 'job_output', 'list_agents', 'team_task_get', 'team_task_list'];
 export const SESSION = ['session_search', 'session_event_search', 'session_event_read', 'session_trace', 'session_event_trace'];
-const WEB = ['web_search', 'web_fetch', 'mcp__huashu-chrome__read_text', 'mcp__huashu-chrome__query', 'mcp__huashu-chrome__snapshot', 'mcp__huashu-chrome__screenshot'];
-export const ROLE_TOOLS = {
-  designer: [...READ, ...OBSERVE, 'edit', 'write'],
-  researcher: [...READ, ...OBSERVE, ...SESSION, ...WEB],
-  engineer: [...READ, ...OBSERVE, 'edit', 'write'],
-  architect: [...READ, ...OBSERVE, ...SESSION, ...WEB],
-  verifier: [...READ, ...OBSERVE, ...WEB, 'bash'],
-};
+// Specialists may use every tool except these: agent spawning, orchestration, user questions, and plugin, schedule, goal or worktree control.
+export const SPECIALIST_BLACKLIST = Object.freeze([
+  'subagent', 'subagent_fork', 'spawn_teammate', 'spawn_specialist_coordinator', 'workflow',
+  'team_task_create', 'team_task_update', 'ask_user_question', 'plugin_manager',
+  'schedule_create', 'schedule_edit', 'create_goal', 'update_goal', 'create_worktree',
+]);
+const BLACKLIST_SET = new Set(SPECIALIST_BLACKLIST);
 const nonempty = (value, field) => {
   if (typeof value !== 'string' || !value.trim()) throw new Error(`specialist assignment requires ${field}`);
   return value.trim();
@@ -60,17 +57,16 @@ export function assignmentFrom(args, cwd) {
     if (Object.hasOwn(a, field)) throw new Error(`${field} is assigned by the specialist-team plugin.`);
   }
   const scope = pathScope(a, cwd);
-  if (!['designer', 'engineer'].includes(role) && scope.write_paths.length) throw new Error(`${role} cannot receive file-write paths`);
-  if (!Array.isArray(a.allowed_tools) || !a.allowed_tools.length || a.allowed_tools.some(t => !ROLE_TOOLS[role].includes(t))) throw new Error(`allowed_tools must be a non-empty subset of the ${role} tool policy`);
+  // Optional: omitted or empty means every tool outside SPECIALIST_BLACKLIST; a non-empty list narrows it.
+  const allowed_tools = a.allowed_tools ?? [];
+  if (!Array.isArray(allowed_tools) || allowed_tools.some(t => typeof t !== 'string' || !t.trim())) throw new Error('allowed_tools must be an array of tool names');
   const commands = exactCommands(a.commands);
-  if (a.allowed_tools.includes('bash') && !commands.length) throw new Error('verifier bash requires exact commands approved by Lead');
-  if (role !== 'verifier' && commands.length) throw new Error('Only verifier assignments can execute checks');
   return {
     version: 1, role, cwd: canonical(cwd, cwd),
     ...(a.task_id === undefined ? {} : { task_id: nonempty(a.task_id, 'task_id') }),
     deliverable: nonempty(a.deliverable, 'deliverable'),
     ...scope,
-    allowed_tools: [...new Set(a.allowed_tools)], commands,
+    allowed_tools: [...new Set(allowed_tools)], commands,
     reviewer: nonempty(a.reviewer, 'reviewer'),
     stop_when: nonempty(a.stop_when, 'stop_when'),
   };
@@ -149,7 +145,8 @@ const WIDER_MODES = { 'read-only': ['workspace-write', 'danger-full-access'], 'w
 export function toolDenial(assignment, exec, cwd = assignment.cwd, sandboxMode) {
   // Loading a skill only reads instructions, so every specialist may do it whatever allowed_tools says.
   if (exec.name === SKILL_TOOL) return;
-  if (!assignment.allowed_tools.includes(exec.name)) return `${assignment.role} assignment does not allow ${exec.name}; report the need to Lead.`;
+  if (BLACKLIST_SET.has(exec.name)) return `${exec.name} is not available to specialists; report the need to Lead.`;
+  if (assignment.allowed_tools?.length && !assignment.allowed_tools.includes(exec.name)) return `${assignment.role} assignment does not allow ${exec.name}; report the need to Lead.`;
   const args = exec.arguments ?? {};
   if (exec.name === 'glob' && (typeof args.pattern !== 'string' || isAbsolute(args.pattern) || args.pattern.includes('..'))) return 'Glob patterns must stay relative to the assigned search path.';
   if (exec.name === 'mcp__huashu-chrome__screenshot' && (args.savePath || args.focus)) return 'Specialist screenshots may not write files or take browser focus.';
@@ -161,7 +158,7 @@ export function toolDenial(assignment, exec, cwd = assignment.cwd, sandboxMode) 
     return `Specialist tools cannot widen the sandbox${sandboxMode ? ` beyond ${sandboxMode}` : ''}. Retry without sandbox_permissions and justification; if the sandbox blocks the command, report the blocker instead of retrying.`;
   }
   if (exec.name === 'bash') {
-    if (!assignment.commands.includes(args.command)) return 'Only exact check commands assigned by Lead may run.';
+    if (assignment.commands?.length > 0 && !assignment.commands.includes(args.command)) return 'Only exact check commands assigned by Lead may run.';
     if (args.run_in_background) return 'Assigned checks must run in the foreground.';
   }
   if (['read', 'write', 'edit', 'read_image', 'glob', 'grep', 'bash'].includes(exec.name)) {
@@ -207,7 +204,7 @@ export function assignmentPrompt(a, parent) {
     ]
     : [
       `Deliverable: ${a.deliverable}`, `Read paths: ${a.read_paths.join(', ')}`, `Write paths: ${a.write_paths.join(', ') || '(none)'}`,
-      `Working directory: ${a.cwd}`, `Allowed tools: ${a.allowed_tools.join(', ')}`,
+      `Working directory: ${a.cwd}`, `Allowed tools: ${a.allowed_tools?.length ? a.allowed_tools.join(', ') : 'all except the specialist blacklist'}`,
       `Exact check commands (JSON): ${JSON.stringify(a.commands)}`, `Check owner: ${a.reviewer}`, `Stop when: ${a.stop_when}`,
       ...a.coordinator_id === undefined && a.task_id !== undefined ? [`Native task: ${a.task_id}`] : [],
     ];
@@ -233,5 +230,5 @@ export function rolePrompt(a, canNest = false) {
   const handoff = scoped
     ? `Use report_specialist_result to send the final result to your immediate coordinator. ${receipt}`
     : `Use report_specialist_result for the final handoff to Lead. ${receipt} Lead reviews the receipt and updates the task board.`;
-  return `You are the ${a.role} specialist. Your assignment is persisted by the specialist-team plugin and listed in the Assignment block of your first message.\n${handoff}\nDo only this role's assigned work. Never request a wider sandbox. Do not delegate, run unassigned checks, or repair another role's findings; commit or push only through exact assigned check commands. ${ask} Report completed work, unperformed checks and blockers with report_specialist_result, then stop. Tool guards enforce only these registered tool calls; they are not an OS sandbox.`;
+  return `You are the ${a.role} specialist. Your assignment is persisted by the specialist-team plugin and listed in the Assignment block of your first message.\n${handoff}\nDo only this role's assigned work. Never request a wider sandbox. Do not delegate or repair another role's findings. Every tool outside the specialist blacklist is available unless allowed_tools narrows it. Read and write path scopes bound only the file, search and shell tools (read, write, edit, read_image, glob, grep, bash); other tools are not path-bounded. When exact check commands are assigned, bash may run only those commands, so any commit or push through bash must be one of them. ${ask} Report completed work, unperformed checks and blockers with report_specialist_result, then stop. Tool guards enforce only these registered tool calls; they are not an OS sandbox.`;
 }

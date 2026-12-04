@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   assignmentFrom, assignmentIn, assignmentPrompt, coordinatorAssignmentFrom, groupIdOf, scopedAssignment, rolePrompt,
-  toolDenial, leadToolDenial, COORDINATOR_TOOLS, ASSIGNMENT_RECORD, ROLES,
+  toolDenial, leadToolDenial, COORDINATOR_TOOLS, ASSIGNMENT_RECORD, ROLES, SPECIALIST_BLACKLIST,
 } from '../src/policy.mjs';
 import { specialistSpawn } from '../src/spawn.mjs';
 
@@ -16,13 +16,23 @@ const make = (dir, role = 'engineer') => ({ specialist: role, assignment: {
   commands: [], reviewer: 'lead', stop_when: 'Patch delivered',
 }});
 
-test('rejects missing assignments and cross-role capabilities before dispatch', () => {
+test('assignments have no role-based bans; allowed_tools and commands are optional', () => {
   assert.throws(() => assignmentFrom({ specialist: 'engineer' }, tmpdir()), /structured/);
-  const a = make(tmpdir(), 'researcher');
-  a.assignment.allowed_tools.push('edit');
-  assert.throws(() => assignmentFrom(a, tmpdir()), /subset/);
-  a.assignment.allowed_tools = ['read']; a.assignment.write_paths = [tmpdir()];
-  assert.throws(() => assignmentFrom(a, tmpdir()), /write/);
+  for (const role of ROLES) {
+    const input = make(tmpdir(), role);
+    input.assignment.write_paths = [tmpdir()]; input.assignment.commands = ['npm test']; input.assignment.allowed_tools = ['read', 'edit', 'write', 'bash'];
+    assert.deepEqual(assignmentFrom(input, tmpdir()).commands, ['npm test'], role);
+    delete input.assignment.allowed_tools; delete input.assignment.commands;
+    const policy = assignmentFrom(input, tmpdir());
+    assert.deepEqual([policy.allowed_tools, policy.commands], [[], []], role);
+  }
+  const base = make(tmpdir());
+  for (const allowed_tools of ['read', [1], ['']]) {
+    assert.throws(() => assignmentFrom({ ...base, assignment: { ...base.assignment, allowed_tools } }, tmpdir()), /allowed_tools/);
+  }
+  assert.throws(() => assignmentFrom({ ...base, assignment: { ...base.assignment, commands: [' '] } }, tmpdir()), /exact shell command/);
+  assert.deepEqual(assignmentFrom({ ...base, assignment: { ...base.assignment, allowed_tools: ['read', 'read'] } }, tmpdir()).allowed_tools, ['read']);
+  assert.throws(() => assignmentFrom({ ...base, assignment: { ...base.assignment, write_paths: [join(tmpdir(), '..', 'elsewhere')] } }, tmpdir()), /write_paths/);
 });
 
 test('every specialist role may always load skills, whatever allowed_tools lists', () => {
@@ -113,7 +123,7 @@ test('persisted assignments fail closed and ignore inherited records', () => {
     const root = events => ({ session: { inheritedEventCount: 0, snapshotEvents: start => events.slice(start) } });
     assert.deepEqual(assignmentIn(root([record(assignment)]), 'child'), assignment);
     assert.throws(() => assignmentIn(root([record(null)]), 'child'), /Invalid persisted/);
-    assert.throws(() => assignmentIn(root([record({ ...assignment, allowed_tools: ['bash'] })]), 'child'), /subset/);
+    assert.throws(() => assignmentIn(root([record({ ...assignment, allowed_tools: 'bash' })]), 'child'), /allowed_tools/);
     const inherited = root([record(null)]);
     inherited.session.inheritedEventCount = 1;
     assert.equal(assignmentIn(inherited, 'child'), undefined);
@@ -246,19 +256,90 @@ const COORDINATOR_EXPECTED = [
 ];
 const SESSION_TOOLS = ['session_search', 'session_event_search', 'session_event_read', 'session_trace', 'session_event_trace'];
 
-test('researcher and architect may use session tools; other roles may not', () => {
+const BLACKLIST_EXPECTED = [
+  'subagent', 'subagent_fork', 'spawn_teammate', 'spawn_specialist_coordinator', 'workflow',
+  'team_task_create', 'team_task_update', 'ask_user_question', 'plugin_manager',
+  'schedule_create', 'schedule_edit', 'create_goal', 'update_goal', 'create_worktree',
+];
+const openPolicy = (dir, role, patch = {}) => {
+  const input = make(dir, role);
+  input.assignment.write_paths = [join(dir, 'src')];
+  delete input.assignment.allowed_tools;
+  Object.assign(input.assignment, patch);
+  return assignmentFrom(input, dir);
+};
+
+test('default-allow: every role may use any non-blacklisted tool when allowed_tools is omitted', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'specialist-open-'));
+  try {
+    mkdirSync(join(dir, 'src'));
+    for (const role of ROLES) {
+      const policy = openPolicy(dir, role);
+      for (const name of ['compress', 'decompress', 'search_context', 'acp_status', 'acp_cache', 'acp_read_original_image', 'web_search', 'run_code', ...SESSION_TOOLS]) {
+        assert.equal(toolDenial(policy, { name, arguments: {} }), undefined, `${role} ${name}`);
+      }
+      for (const name of ['edit', 'write']) {
+        assert.equal(toolDenial(policy, { name, arguments: { file_path: join(dir, 'src', 'a.js') } }), undefined, `${role} ${name}`);
+      }
+      assert.equal(toolDenial(policy, { name: 'bash', arguments: { command: 'npm test' } }), undefined, role);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('SPECIALIST_BLACKLIST is exact and wins over allowed_tools', () => {
+  assert.deepEqual([...SPECIALIST_BLACKLIST].sort(), [...BLACKLIST_EXPECTED].sort());
+  assert.ok(Object.isFrozen(SPECIALIST_BLACKLIST));
   for (const role of ROLES) {
-    const input = make(tmpdir(), role);
-    const allowed = ['researcher', 'architect'].includes(role);
-    input.assignment.allowed_tools = allowed ? ['read', ...SESSION_TOOLS] : ['read'];
-    const policy = assignmentFrom(input, tmpdir());
-    for (const name of SESSION_TOOLS) {
-      const denial = toolDenial(policy, { name, arguments: {} });
-      if (allowed) assert.equal(denial, undefined, `${role} ${name}`);
-      else assert.match(denial ?? '', /does not allow/, `${role} ${name}`);
-      if (!allowed) assert.throws(() => assignmentFrom({ ...input, assignment: { ...input.assignment, allowed_tools: [name] } }, tmpdir()), /subset/, `${role} ${name}`);
+    for (const name of BLACKLIST_EXPECTED) {
+      for (const policy of [openPolicy(tmpdir(), role, { write_paths: [] }), openPolicy(tmpdir(), role, { write_paths: [], allowed_tools: [name] })]) {
+        assert.match(toolDenial(policy, { name, arguments: {} }), /not available to specialists/, `${role} ${name}`);
+      }
     }
   }
+});
+
+test('a non-empty allowed_tools narrows the default-allow set', () => {
+  const dir = tmpdir();
+  const policy = openPolicy(dir, 'engineer', { allowed_tools: ['read'] });
+  assert.equal(toolDenial(policy, { name: 'read', arguments: { file_path: dir } }), undefined);
+  for (const name of ['edit', 'bash', 'compress', ...SESSION_TOOLS]) {
+    assert.match(toolDenial(policy, { name, arguments: {} }), /does not allow/, name);
+  }
+  assert.equal(toolDenial(policy, { name: 'skill', arguments: { name: 'ponytail' } }), undefined);
+});
+
+test('safety guards remain under default-allow; commands are enforced only when assigned', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'specialist-guards-'));
+  try {
+    mkdirSync(join(dir, 'src'));
+    const open = openPolicy(dir, 'verifier');
+    assert.match(toolDenial(open, { name: 'glob', arguments: { pattern: '/etc/*' } }), /relative/);
+    assert.match(toolDenial(open, { name: 'glob', arguments: { pattern: '../*' } }), /relative/);
+    assert.match(toolDenial(open, { name: 'mcp__huashu-chrome__screenshot', arguments: { savePath: '/tmp/x.png' } }), /screenshots/);
+    assert.match(toolDenial(open, { name: 'mcp__huashu-chrome__screenshot', arguments: { focus: true } }), /screenshots/);
+    assert.match(toolDenial(open, { name: 'read', arguments: { file_path: join(dir, '..', 'x') } }), /outside the assigned read scope/);
+    assert.match(toolDenial(open, { name: 'edit', arguments: { file_path: join(dir, 'x') } }), /outside the assigned write scope/);
+    assert.match(toolDenial(open, { name: 'bash', arguments: { command: 'ls', workdir: join(dir, '..') } }), /outside/);
+    assert.match(toolDenial(open, { name: 'bash', arguments: { command: 'ls', run_in_background: true } }), /foreground/);
+    const widen = { name: 'write', arguments: { file_path: join(dir, 'src', 'a'), sandbox_permissions: 'danger-full-access' } };
+    assert.match(toolDenial(open, widen, undefined, 'workspace-write'), /cannot widen the sandbox/);
+    assert.equal(toolDenial(open, { name: 'bash', arguments: { command: 'any command' } }), undefined);
+    const pinned = openPolicy(dir, 'verifier', { commands: ['npm test'] });
+    assert.equal(toolDenial(pinned, { name: 'bash', arguments: { command: 'npm test' } }), undefined);
+    assert.match(toolDenial(pinned, { name: 'bash', arguments: { command: 'ls' } }), /Only exact check commands/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('spawn schema makes allowed_tools optional and accepts an assignment without it', async () => {
+  const tool = specialistSpawn({ description: 'base', parameters: {}, execute: args => args }, () => tmpdir());
+  const field = tool.parameters.assignment.properties.allowed_tools;
+  assert.notEqual(field.required, true);
+  assert.match(field.description, /blacklist/);
+  assert.match(field.description, /narrow/);
+  const input = make(tmpdir());
+  delete input.assignment.allowed_tools;
+  const result = await tool.execute({ ...input, name: 'engineer-implement' }, {});
+  assert.deepEqual(result.specialistAssignment.allowed_tools, []);
 });
 
 test('coordinator allowlist is the exact reviewed set of names', () => {

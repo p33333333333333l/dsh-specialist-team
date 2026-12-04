@@ -287,9 +287,9 @@ test('a native group task scopes nested dispatch and routes only direct workflow
   // Allowed reads keep these denials below the consecutive-denial stop.
   await call(ctx, child, 'read', readInput);
   await call(ctx, child, 'read', { file_path: join(groupRoot, 'other-input') }, /outside/i);
-  await call(ctx, child, 'subagent', ordinary('grandchild'), /does not allow|unknown tool/i);
+  await call(ctx, child, 'subagent', ordinary('grandchild'), /is not available to specialists|unknown tool/i);
   await call(ctx, child, 'read', readInput);
-  await call(ctx, child, spawnTool, { ...leaf, name: 'researcher-grandchild' }, /does not allow|unknown tool/i);
+  await call(ctx, child, spawnTool, { ...leaf, name: 'researcher-grandchild' }, /is not available to specialists|unknown tool/i);
   await call(ctx, child, 'send_message', { agent: 'lead', message: 'Bypass the coordinator' }, /direct parent/);
   assert.equal(reads.length, 4);
   // The read-only skill tool is always available to specialists (allowed_tools is only ['read']) and coordinators.
@@ -454,7 +454,7 @@ test('group specialist budget survives concurrent starts and cold recovery', opt
   const descendants = await ctx.subagents.listDescendants(lead.id, signal);
   const child = descendants.find(entry => entry.depth === 2);
   assert.equal(child.parentId, group.id);
-  await call(ctx, ctx.agents.get(child.id), 'spawn_teammate', specialist(groupRoot, 'researcher-grandchild'), /does not allow|unknown tool/i);
+  await call(ctx, ctx.agents.get(child.id), 'spawn_teammate', specialist(groupRoot, 'researcher-grandchild'), /is not available to specialists|unknown tool/i);
   assert.deepEqual(descendants.map(entry => entry.depth), [1, 2]);
 
   await ctx.fiber.dispose();
@@ -645,7 +645,7 @@ test('ordinary and specialist children share native discovery, task board and co
   assert.equal(claimed.owner, 'ordinary');
   assert.deepEqual(JSON.parse(await call(ctx, reader, 'team_task_get', { task_id: task.id })), claimed);
   const complete = { action: 'complete', task_id: task.id, expected_revision: claimed.revision };
-  await call(ctx, reader, 'team_task_update', complete, /does not allow team_task_update/);
+  await call(ctx, reader, 'team_task_update', complete, /team_task_update is not available to specialists/);
   const completed = JSON.parse(await call(ctx, worker, 'team_task_update', complete));
   assert.equal(completed.status, 'completed');
   const [readerCard, ...others] = JSON.parse(await call(ctx, reader, 'team_task_list')).tasks;

@@ -4,19 +4,19 @@
 
 ## 直接调用派工工具
 
-在开启 Agent Teams 的主会话中调用 `spawn_teammate`。选择专家角色，填写交付物、可读写路径、可用工具、验收负责人和停止条件。给验收员派工时，列出它可以运行的完整命令。验收后由主代理负责整合改动。火力全开模式下，主代理改为把提交和推送命令派给验收员执行。
+在开启 Agent Teams 的主会话中调用 `spawn_teammate`。选择专家角色，填写交付物、可读写路径、验收负责人和停止条件。可选填 `allowed_tools` 来收窄可用工具。要把 `bash` 限定在指定检查上（验收员常见），列出它可以运行的完整命令。验收后由主代理负责整合改动。火力全开模式下，主代理改为把提交和推送命令派给验收员执行。
 
 名称须唯一，并以所选角色开头，例如 `researcher-read-docs`。使用小写英文字母和数字，各段用单个连字符连接，最长 32 个字符。如果创建时提示名称有误，检查角色前缀、格式，以及团队里是否已用了同一个名字。
 
 需要共享主会话的对话记录时，使用 `context: fork`。省略可选模型字段时，优先使用角色设置，没有角色设置则沿用主代理的模型。空白模型字段按省略处理。直接指定模型时，同时传入 `provider` 和 `model`。如需传入 `reasoning_effort`，请使用该组合支持的推理强度。
 
-工具和路径限制只约束已注册的工具调用。指派验收命令前，检查命令及其子进程能读取或修改哪些文件，以及是否会访问网络。专家和组长按自己会话的沙箱模式运行，`sandbox_permissions` 可以等于或窄于当前模式，更宽的模式会被插件拒绝。所有专家角色和组长始终可以通过只读的 `skill` 工具加载技能，即使指派的 `allowed_tools` 没有列出它。
+工具和路径限制只约束已注册的工具调用。指派验收命令前，检查命令及其子进程能读取或修改哪些文件，以及是否会访问网络。专家和组长按自己会话的沙箱模式运行，`sandbox_permissions` 可以等于或窄于当前模式，更宽的模式会被插件拒绝。专家可以使用除固定黑名单以外的所有工具，黑名单为：`subagent`、`subagent_fork`、`spawn_teammate`、`spawn_specialist_coordinator`、`workflow`、`team_task_create`、`team_task_update`、`ask_user_question`、`plugin_manager`、`schedule_create`、`schedule_edit`、`create_goal`、`update_goal` 和 `create_worktree`。`allowed_tools` 为可选项：省略或为空时，黑名单之外的工具都可用；填写非空列表时，只允许列表中的工具。`commands` 非空时，`bash` 只能运行这些完整命令；为空时，`bash` 不限定具体命令。读写路径范围始终约束文件、搜索和 shell 类工具（`read`、`write`、`edit`、`read_image`、`glob`、`grep` 和 `bash`），其他工具不受路径限制。`bash` 只能前台运行的规则和沙箱升级检查同样始终生效。所有专家和组长始终可以通过只读的 `skill` 工具加载技能，即使指派的 `allowed_tools` 没有列出它。
 
 专家或组长连续 3 次工具调用被拒绝时，插件会中断它这一轮的运行，并把最后被拒绝的工具和原因发给它的直接上级。中间只要有一次调用被放行，计数就清零。先排除阻碍或调整指派，再发消息让它继续。
 
 ## 会话历史工具
 
-`session_search`、`session_event_search`、`session_event_read`、`session_trace` 和 `session_event_trace` 只读访问 DSH 会话历史。研究员和架构师专家可以直接调用，无需派工；火力全开模式下的主代理和组长也一样。设计师、工程师和验收员角色不会获得这些工具。
+`session_search`、`session_event_search`、`session_event_read`、`session_trace` 和 `session_event_trace` 只读访问 DSH 会话历史。专家（除非指派的 `allowed_tools` 把它们排除在外）可以直接调用，无需派工；火力全开模式下的主代理和组长也一样。
 
 ## 任务卡与验收回执
 
