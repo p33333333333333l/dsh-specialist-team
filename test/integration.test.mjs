@@ -933,6 +933,33 @@ test('a specialist may repeat its current sandbox mode but not widen it', option
   assert.equal(bash.length, 2);
 });
 
+test('danger-full-access skips the path scope; other modes still deny and stop after 3 denials', options, async t => {
+  const fixture = workspace(t);
+  const { ctx, adapter, lead: createLead } = await fixture.start();
+  let mode = 'workspace-write';
+  ctx.provide('sandboxPolicy');
+  ctx.set('sandboxPolicy', { resolve: () => ({ mode }), overrideOf: () => undefined });
+  const bash = probe(ctx, 'bash', ['command', 'workdir']);
+  const lead = await createLead();
+  const input = specialist(fixture.root, 'verifier-full-access');
+  input.specialist = 'verifier';
+  input.assignment.allowed_tools.push('bash');
+  input.assignment.commands = ['npm test'];
+  await call(ctx, lead, 'spawn_teammate', input);
+  const child = await member(ctx, lead, 'verifier-full-access');
+  const request = await firstRequest(adapter, child.id);
+  const outside = { workdir: '/tmp', command: 'npm test' };
+  await call(ctx, child, 'bash', outside, /outside the assigned read scope.*Denial 1 of 3/);
+  await call(ctx, child, 'bash', outside, /Denial 2 of 3/);
+  assert.equal(request.signal.aborted, false);
+  await call(ctx, child, 'bash', outside, /stopped this run/);
+  await until(() => request.signal.aborted, 'Looping specialist was not interrupted');
+  assert.equal(bash.length, 0);
+  mode = 'danger-full-access';
+  await call(ctx, child, 'bash', outside);
+  assert.equal(bash.length, 1);
+});
+
 test('assignment flush failure prevents the specialist from starting', options, async t => {
   const fixture = workspace(t);
   const { ctx, adapter, lead: createLead } = await fixture.start();

@@ -161,7 +161,8 @@ export function toolDenial(assignment, exec, cwd = assignment.cwd, sandboxMode) 
     if (assignment.commands?.length > 0 && !assignment.commands.includes(args.command)) return 'Only exact check commands assigned by Lead may run.';
     if (args.run_in_background) return 'Assigned checks must run in the foreground.';
   }
-  if (['read', 'write', 'edit', 'read_image', 'glob', 'grep', 'bash'].includes(exec.name)) {
+  // danger-full-access sessions are not path-scoped; every other mode keeps the assigned read/write scope.
+  if (sandboxMode !== 'danger-full-access' && ['read', 'write', 'edit', 'read_image', 'glob', 'grep', 'bash'].includes(exec.name)) {
     const pathField = exec.name === 'bash' ? 'workdir' : ['glob', 'grep'].includes(exec.name) ? 'path' : 'file_path';
     const path = args[pathField] ?? cwd;
     try {
